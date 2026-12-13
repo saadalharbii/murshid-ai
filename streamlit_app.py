@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 import sys
 import threading
 import traceback
@@ -131,9 +132,23 @@ def _no_tags(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;")
 
 
-def directional(text: str, language: str) -> str:
-    """Wrap text so it renders in the reading direction of `language`."""
-    return f'<div class="{"rtl" if language == "arabic" else "ltr"}">\n\n{_no_tags(text)}\n\n</div>'
+_CITATION = re.compile(r"\[(\d+)\]")
+
+
+def cited(text: str, count: int) -> list[int]:
+    """Source numbers the answer cites, among the `count` it was given."""
+    return sorted({int(n) for n in _CITATION.findall(text) if 1 <= int(n) <= count})
+
+
+def directional(text: str, language: str, anchor: str | None = None) -> str:
+    """Wrap text so it renders in the reading direction of `language`.
+
+    With an `anchor`, each [n] becomes a link to source card n of that answer.
+    """
+    body = _no_tags(text)
+    if anchor:
+        body = _CITATION.sub(rf'<a href="#{anchor}-\1">[\1]</a>', body)
+    return f'<div class="{"rtl" if language == "arabic" else "ltr"}">\n\n{body}\n\n</div>'
 
 
 _EXCERPT_CHARS = 400
@@ -164,8 +179,12 @@ def render_searched(query: str | None, language: str) -> None:
         )
 
 
-def render_sources(sources, language: str) -> None:
-    """Show the passages the answer was written from.
+def render_sources(sources, language: str, text: str, anchor: str) -> None:
+    """Show the passages the answer cites, numbered as the answer numbers them.
+
+    Uncited passages were retrieved but not used, so listing them makes the
+    reader check sources that support nothing. An answer citing nothing - the
+    archive had no answer - shows them all, so the reader can see what was found.
 
     The citations in the answer are only worth something if the reader can
     check them, so this panel is built around what helps them judge a passage:
@@ -176,15 +195,19 @@ def render_sources(sources, language: str) -> None:
     if not sources:
         return
 
+    numbers = cited(text, len(sources)) or range(1, len(sources) + 1)
     label = "المصادر" if language == "arabic" else "Sources"
-    with st.expander(f"📚 {label} ({len(sources)})"):
-        for i, source in enumerate(sources, 1):
+    # Open, so a citation link lands on a visible card: links into a closed
+    # <details> open it in some browsers and do nothing in others.
+    with st.expander(f"📚 {label} ({len(numbers)})", expanded=True):
+        for i in numbers:
+            source = sources[i - 1]
             metadata = source.metadata
             date = source_date(metadata.get("date_range", ""), language)
             who = source_authors(metadata.get("authors", ""), language)
             meta = " · ".join(part for part in (f"#{i}", date, who) if part)
             st.markdown(
-                f'<div class="source-card">{html.escape(_excerpt(source.content))}'
+                f'<div class="source-card" id="{anchor}-{i}">{html.escape(_excerpt(source.content))}'
                 f'<div class="source-meta">{html.escape(meta)}</div></div>',
                 unsafe_allow_html=True,
             )
@@ -250,12 +273,20 @@ def main() -> None:
                 st.session_state.pending = example
                 st.rerun()
 
-    for message in st.session_state.messages:
+    for number, message in enumerate(st.session_state.messages):
+        anchor = f"m{number}"
         with st.chat_message(message["role"]):
-            st.markdown(directional(message["content"], message["language"]), unsafe_allow_html=True)
             if message["role"] == "assistant":
+                st.markdown(
+                    directional(message["content"], message["language"], anchor),
+                    unsafe_allow_html=True,
+                )
                 render_searched(message.get("searched"), message["language"])
-                render_sources(message.get("sources", []), message["language"])
+                render_sources(
+                    message.get("sources", []), message["language"], message["content"], anchor
+                )
+            else:
+                st.markdown(directional(message["content"], message["language"]), unsafe_allow_html=True)
 
     question = st.chat_input("Ask in Arabic or English...") or st.session_state.pop("pending", None)
 
@@ -348,9 +379,11 @@ def answer(
         print("generation failed: empty reply", file=sys.stderr)
         placeholder.error(trouble(language))
         return
-    placeholder.markdown(directional(text, language), unsafe_allow_html=True)
+    # Numbered by where this reply will sit in the chat, as the redraw does.
+    anchor = f"m{len(st.session_state.messages)}"
+    placeholder.markdown(directional(text, language, anchor), unsafe_allow_html=True)
     render_searched(searched, language)
-    render_sources(sources, language)
+    render_sources(sources, language, text, anchor)
 
     st.session_state.messages.append(
         {"role": "assistant", "content": text, "sources": sources,

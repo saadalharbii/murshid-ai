@@ -131,8 +131,11 @@ class TestPage:
 
     def test_answers_with_sources(self, network):
         app = _ask(_app(), "How do I open a bank account?")
-        assert "Monzo [1]" in _text(app)
-        assert any("Sources" in expander.label for expander in app.expander)
+        text = _text(app)
+        assert 'Monzo <a href="#m1-1">[1]</a>' in text
+        # Five passages were retrieved; the answer cites one, so one is listed.
+        assert [e.label for e in app.expander] == ["📚 Sources (1)"]
+        assert 'id="m1-1"' in text
         assert not app.error
 
     def test_html_in_a_question_is_shown_as_text(self, network):
@@ -155,7 +158,7 @@ class TestPage:
         app.sidebar.radio[0].set_value(app.sidebar.radio[0].options[1]).run()
         app = _ask(app, "How do I open a bank account?")
         assert seen == [2023]
-        assert "Monzo [1]" in _text(app)
+        assert "recommend Monzo" in _text(app)
 
     def test_follow_up_shows_what_was_searched(self, network):
         app = _ask(_app(), "How much does it cost to live in London?")
@@ -189,14 +192,14 @@ class TestOutages:
         app = _ask(app, "What about Manchester?")
         assert _errors(app) == [TROUBLE_EN]
         # The earlier answer is still on the page.
-        assert "Monzo [1]" in _text(app)
+        assert "recommend Monzo" in _text(app)
 
     def test_recovers_once_services_return(self, network):
         network.mode = "down"
         app = _ask(_app(), "How do I open a bank account?")
         network.mode = "ok"
         app = _ask(app, "How do I open a bank account?")
-        assert "Monzo [1]" in _text(app)
+        assert "recommend Monzo" in _text(app)
 
     def test_unexpected_failure_is_contained(self, network, monkeypatch):
         # A bug no fallback anticipated, after the page has loaded.
@@ -247,4 +250,4 @@ class TestDeploys:
         assert hasattr(sys.modules["murshid.messages"], "searched_for")
 
         app = _ask(app, "How do I open a bank account?")
-        assert "Monzo [1]" in _text(app)
+        assert "recommend Monzo" in _text(app)
