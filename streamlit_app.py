@@ -120,9 +120,20 @@ def load_pipeline(code: tuple, index: tuple) -> RAGPipeline:
     return RAGPipeline()
 
 
+def _no_tags(text: str) -> str:
+    """Show any HTML in `text` as text instead of running it as markup.
+
+    Questions, answers and archive passages are all rendered with HTML on,
+    and any of them can hold a "<" - a reader's, a Telegram message's, or one
+    the model copied from either. Only & and < are escaped so markdown such as
+    "> quote" still renders.
+    """
+    return text.replace("&", "&amp;").replace("<", "&lt;")
+
+
 def directional(text: str, language: str) -> str:
     """Wrap text so it renders in the reading direction of `language`."""
-    return f'<div class="{"rtl" if language == "arabic" else "ltr"}">\n\n{text}\n\n</div>'
+    return f'<div class="{"rtl" if language == "arabic" else "ltr"}">\n\n{_no_tags(text)}\n\n</div>'
 
 
 _EXCERPT_CHARS = 400
@@ -173,8 +184,8 @@ def render_sources(sources, language: str) -> None:
             who = source_authors(metadata.get("authors", ""), language)
             meta = " · ".join(part for part in (f"#{i}", date, who) if part)
             st.markdown(
-                f'<div class="source-card">{_excerpt(source.content)}'
-                f'<div class="source-meta">{meta}</div></div>',
+                f'<div class="source-card">{html.escape(_excerpt(source.content))}'
+                f'<div class="source-meta">{html.escape(meta)}</div></div>',
                 unsafe_allow_html=True,
             )
 

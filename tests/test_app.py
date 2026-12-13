@@ -135,6 +135,12 @@ class TestPage:
         assert any("Sources" in expander.label for expander in app.expander)
         assert not app.error
 
+    def test_html_in_a_question_is_shown_as_text(self, network):
+        app = _ask(_app(), "<img src=x onerror=alert(1)> bank account?")
+        text = _text(app)
+        assert "&lt;img src=x" in text
+        assert "<img" not in text
+
     def test_follow_up_shows_what_was_searched(self, network):
         app = _ask(_app(), "How much does it cost to live in London?")
         app = _ask(app, "What about Manchester?")
