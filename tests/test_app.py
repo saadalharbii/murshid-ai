@@ -141,6 +141,22 @@ class TestPage:
         assert "&lt;img src=x" in text
         assert "<img" not in text
 
+    def test_recent_years_only(self, network, monkeypatch):
+        app = _app()
+        rag = sys.modules["murshid.rag"]
+        seen = []
+        original = rag.RAGPipeline.retrieve
+
+        def spy(self, question, since=None):
+            seen.append(since)
+            return original(self, question, since)
+
+        monkeypatch.setattr(rag.RAGPipeline, "retrieve", spy)
+        app.sidebar.radio[0].set_value(app.sidebar.radio[0].options[1]).run()
+        app = _ask(app, "How do I open a bank account?")
+        assert seen == [2023]
+        assert "Monzo [1]" in _text(app)
+
     def test_follow_up_shows_what_was_searched(self, network):
         app = _ask(_app(), "How much does it cost to live in London?")
         app = _ask(app, "What about Manchester?")

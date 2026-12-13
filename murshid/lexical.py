@@ -92,13 +92,20 @@ class KeywordIndex:
             for token, (ids, weights) in postings.items()
         }
 
-    def search(self, query: str, top_k: int) -> list[tuple[int, float]]:
-        """(position, score) pairs for documents sharing words with `query`."""
+    def search(
+        self, query: str, top_k: int, allowed: np.ndarray | None = None
+    ) -> list[tuple[int, float]]:
+        """(position, score) pairs for documents sharing words with `query`.
+
+        `allowed`, if given, is a boolean mask of the documents to consider.
+        """
         scores = np.zeros(self._size, dtype=np.float32)
         for token in set(terms(query)):
             if token in self._postings:
                 ids, weights = self._postings[token]
                 np.add.at(scores, ids, weights)
+        if allowed is not None:
+            scores[~allowed] = 0
 
         top = np.argsort(-scores)[:top_k]
         return [(int(i), float(scores[i])) for i in top if scores[i] > 0]

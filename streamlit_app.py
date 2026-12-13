@@ -216,12 +216,19 @@ def main() -> None:
         )
         st.metric("Indexed passages", f"{len(pipeline.store):,}")
 
+        since = None
         span = pipeline.store.year_range()
         if span:
             low, high = span
             st.caption(
                 f"Covering {low}" if low == high else f"Covering {low}–{high}"
             )
+            # Advice on visas, banking and fees goes stale, so readers can
+            # leave older years out instead of reading the dates on every source.
+            recent = high - 2
+            if recent > low:
+                period = st.radio("Search", ["All years", f"{recent} onwards"], key="period")
+                since = recent if period != "All years" else None
         st.caption(f"Claude: `{config.CLAUDE_MODEL}`\n\nEmbeddings: `{config.VOYAGE_MODEL}`")
         st.divider()
         st.caption(
@@ -268,7 +275,7 @@ def main() -> None:
 
     with st.chat_message("assistant"):
         try:
-            answer(pipeline, question, language, history)
+            answer(pipeline, question, language, history, since)
         except Exception:
             # Every expected failure already has a fallback or a message of
             # its own. This is for the unexpected: the reader still gets a
@@ -277,13 +284,15 @@ def main() -> None:
             st.error(trouble(language))
 
 
-def answer(pipeline: RAGPipeline, question: str, language: str, history) -> None:
+def answer(
+    pipeline: RAGPipeline, question: str, language: str, history, since: int | None
+) -> None:
     """Search, write and show the reply to one question."""
     with st.spinner(searching(language)):
         # A follow-up like "what about Manchester?" is rewritten into a
         # full question first, and that is what is searched and answered.
         query = standalone_question(question, history)
-        _, sources, error = pipeline.retrieve(query)
+        _, sources, error = pipeline.retrieve(query, since)
     searched = query if query.casefold() != question.casefold() else None
 
     if error:

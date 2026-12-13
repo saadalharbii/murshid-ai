@@ -187,7 +187,9 @@ class RAGPipeline:
         note = _DEGRADED_EN if degraded else ""
         return f"Excerpts from student discussions:\n\n{context}\n\n{note}Question: {question}"
 
-    def retrieve(self, question: str) -> tuple[str, list[Document], str | None]:
+    def retrieve(
+        self, question: str, since: int | None = None
+    ) -> tuple[str, list[Document], str | None]:
         """Detect language and fetch context. Returns (language, sources, error).
 
         Vector search supplies a wide candidate pool and the reranker picks the
@@ -198,6 +200,8 @@ class RAGPipeline:
         The same reasoning covers the embedding service itself: if the
         question cannot be embedded, keyword search stands in so the reader
         still gets an answer.
+
+        `since` limits both searches to passages from that year onwards.
         """
         language = detect_language(question)
 
@@ -206,12 +210,13 @@ class RAGPipeline:
         except Exception as exc:
             # EmbeddingError is the expected case, but anything else going
             # wrong on the way to a vector has the same remedy.
-            return language, *self._keyword_fallback(question, exc)
+            return language, *self._keyword_fallback(question, exc, since)
 
         candidates = self.store.search(
             query_vector,
             top_k=config.RETRIEVE_CANDIDATES,
             threshold=config.SIMILARITY_THRESHOLD,
+            since=since,
         )
 
         if not candidates:
@@ -220,7 +225,7 @@ class RAGPipeline:
         return language, self._rerank(question, candidates), None
 
     def _keyword_fallback(
-        self, question: str, cause: Exception
+        self, question: str, cause: Exception, since: int | None = None
     ) -> tuple[list[Document], str | None]:
         """Retrieve by keywords when the embedding service is unavailable.
 
@@ -231,7 +236,11 @@ class RAGPipeline:
         # A wider net than vector search gets: keywords match people asking
         # the question as readily as people answering it, and the passages
         # are short enough that ten cost Claude little more than five.
-        hits = self._keyword_index().search(question, top_k=config.RETRIEVE_CANDIDATES)
+        hits = self._keyword_index().search(
+            question,
+            top_k=config.RETRIEVE_CANDIDATES,
+            allowed=self.store.written_since(since),
+        )
         if not hits:
             # Nothing shared a single word with the question. Report the
             # outage rather than claim the archive has no answer - the search

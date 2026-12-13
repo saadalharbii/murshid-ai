@@ -155,6 +155,20 @@ class TestVectorStore:
     def test_top_k_larger_than_corpus(self, store):
         assert len(store.search([1.0, 0, 0], top_k=99)) == 3
 
+    def test_since_skips_older_passages(self):
+        store = VectorStore(
+            vectors=np.array([[1.0, 0], [0.9, 0.1], [0, 1.0]], dtype=np.float32),
+            contents=["old", "new", "unrelated"],
+            metadata=[
+                {"date": "01.01.2018 10:00:00 UTC+00:00"},
+                {"date": "01.01.2024 10:00:00 UTC+00:00"},
+                {"date": "01.01.2025 10:00:00 UTC+00:00"},
+            ],
+        )
+        assert store.search([1.0, 0], top_k=1)[0].content == "old"
+        found = [d.content for d in store.search([1.0, 0], top_k=3, since=2023)]
+        assert found == ["new", "unrelated"]
+
     def test_round_trips_through_disk(self, tmp_path):
         path = tmp_path / "index.npz"
         VectorStore.save([[1.0, 0.0], [0.0, 1.0]], ["اختبار", "test"],
@@ -434,6 +448,13 @@ class TestKeywordIndex:
         from murshid.lexical import KeywordIndex
 
         assert KeywordIndex(["موعد الفيزا"]).search("hello", top_k=5) == []
+
+    def test_allowed_mask_skips_documents(self):
+        from murshid.lexical import KeywordIndex
+
+        index = KeywordIndex(["open a bank account", "bank account fees"])
+        hits = index.search("open bank account", top_k=2, allowed=np.array([False, True]))
+        assert [i for i, _ in hits] == [1]
 
 
 class TestRetryBudget:

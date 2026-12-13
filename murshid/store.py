@@ -42,6 +42,15 @@ class Document:
         self.score_kind = score_kind
 
 
+def _year(metadata: dict) -> int:
+    """Year from a Telegram stamp like "09.10.2017 11:40:56 UTC+00:00"."""
+    parts = str(metadata.get("date", "")).split(".")
+    try:
+        return int(parts[2].split()[0]) if len(parts) >= 3 else 0
+    except (ValueError, IndexError):
+        return 0
+
+
 class VectorStore:
     """Cosine-similarity search over an in-memory matrix of embeddings."""
 
@@ -58,6 +67,8 @@ class VectorStore:
         self._vectors = vectors / np.maximum(norms, 1e-12)
         self._contents = contents
         self._metadata = metadata
+        # Year each passage was written, 0 where the date is unreadable.
+        self._years = np.array([_year(m) for m in metadata], dtype=np.int32)
 
     def __len__(self) -> int:
         return len(self._contents)
@@ -81,16 +92,12 @@ class VectorStore:
         corpus is resampled - a stated date range that quietly goes stale is
         worse than none.
         """
-        years = []
-        for metadata in self._metadata:
-            stamp = str(metadata.get("date", ""))
-            parts = stamp.split(".")
-            if len(parts) >= 3:
-                try:
-                    years.append(int(parts[2].split()[0]))
-                except (ValueError, IndexError):
-                    continue
-        return (min(years), max(years)) if years else None
+        years = self._years[self._years > 0]
+        return (int(years.min()), int(years.max())) if len(years) else None
+
+    def written_since(self, year: int | None) -> np.ndarray | None:
+        """Mask of passages from `year` onwards, or None for no limit."""
+        return None if year is None else self._years >= year
 
     @classmethod
     def load(cls, path: Path | None = None) -> "VectorStore":
@@ -149,13 +156,25 @@ class VectorStore:
         return path
 
     def search(
-        self, query_vector: list[float], top_k: int = 5, threshold: float = 0.0
+        self,
+        query_vector: list[float],
+        top_k: int = 5,
+        threshold: float = 0.0,
+        since: int | None = None,
     ) -> list[Document]:
-        """Return the top_k most similar documents above `threshold`."""
+        """Return the top_k most similar documents above `threshold`.
+
+        `since` limits the search to passages written in that year or later.
+        """
         query = np.asarray(query_vector, dtype=np.float32)
         query /= max(float(np.linalg.norm(query)), 1e-12)
 
         scores = self._vectors @ query
+        allowed = self.written_since(since)
+        if allowed is not None:
+            # -inf never passes the threshold, so excluded passages drop out
+            # below even when fewer than top_k remain.
+            scores = np.where(allowed, scores, -np.inf)
 
         # Partial sort: we only need the top_k, not a full ordering.
         k = min(top_k, len(scores))
