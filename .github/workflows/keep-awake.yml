@@ -1,0 +1,51 @@
+# Opens the live demo a few times a day so it is never asleep.
+#
+# Streamlit Community Cloud puts an app to sleep after about 12 hours without
+# visitors, and the next visitor has to press a button and wait for it to
+# boot. A plain HTTP request does not count as a visit, so this loads the page
+# in a real browser, presses the wake button if it is there, and waits for the
+# app itself to draw. If the app never loads the job fails, and GitHub emails
+# about the failure, so this doubles as a check that the demo is up.
+
+name: keep-awake
+
+on:
+  schedule:
+    - cron: "17 */8 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Open the demo
+        shell: python
+        run: |
+          from playwright.sync_api import sync_playwright
+
+          with sync_playwright() as p:
+              page = p.chromium.launch().new_page()
+              page.goto("https://murshiid-ai.streamlit.app", timeout=60_000)
+              wake = page.get_by_role("button", name="Yes, get this app back up!")
+              try:
+                  wake.click(timeout=15_000)
+                  print("app was asleep, woke it")
+              except Exception:
+                  print("app was awake")
+              # The app runs in an iframe on Streamlit Cloud; a cold boot takes a few minutes.
+              page.frame_locator("iframe").get_by_text("MurshidAI").first.wait_for(timeout=300_000)
+              print("app loaded")
+      # GitHub turns off scheduled workflows in a repo with no commits for 60
+      # days. Re-enabling it on every run keeps that from happening.
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keep-awake.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
