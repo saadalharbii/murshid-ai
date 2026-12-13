@@ -100,7 +100,7 @@ class VectorStore:
         return None if year is None else self._years >= year
 
     @classmethod
-    def load(cls, path: Path | None = None) -> "VectorStore":
+    def load(cls, path: Path | None = None) -> VectorStore:
         """Load the prebuilt index from disk."""
         path = path or config.INDEX_PATH
 

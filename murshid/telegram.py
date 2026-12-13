@@ -69,7 +69,7 @@ class TelegramParser:
         last_author = "Unknown"
 
         for div in soup.find_all("div", class_="message"):
-            if "service" in div.get("class", []):
+            if "service" in div.get_attribute_list("class"):
                 continue
             message = self._parse_message(div, chat_name, last_author)
             if message:

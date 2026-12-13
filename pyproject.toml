@@ -1,0 +1,10 @@
+[tool.ruff]
+extend-exclude = [".venv-app"]
+
+[tool.ruff.lint]
+# Every broad except here guards a fallback, and each says why where it catches.
+# SIM905: the filler word list reads better as a block of text than as a list.
+ignore = ["BLE001", "SIM905"]
+
+[tool.mypy]
+files = ["murshid", "streamlit_app.py", "ingest.py", "eval"]

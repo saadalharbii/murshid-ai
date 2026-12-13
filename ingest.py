@@ -12,9 +12,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
+from pathlib import Path
 
 import numpy as np
-from pathlib import Path
 
 from murshid import config
 from murshid.embeddings import EmbeddingError, embed_documents

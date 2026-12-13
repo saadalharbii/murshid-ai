@@ -71,9 +71,14 @@ with _import_lock():
         trouble,
         writing,
     )
-    from murshid.rag import RAGPipeline, detect_language, past_exchanges, standalone_question
+    from murshid.rag import (
+        RAGPipeline,
+        detect_language,
+        past_exchanges,
+        standalone_question,
+    )
 
-    murshid._source_stamp = _CODE_STAMP
+    murshid._source_stamp = _CODE_STAMP  # type: ignore[attr-defined]
 
 EXAMPLES = [
     "ما هي أفضل المدن للدراسة في بريطانيا؟",

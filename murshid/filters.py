@@ -57,7 +57,7 @@ _ANSWER_CHARS = 40
 
 _QUESTION = re.compile(r"[؟?]")
 _SPEAKER = re.compile(r"^[^:\n]{0,40}:\s*")
-_PUNCT_STRIP = re.compile(r"[\s\.\,\!\?\؟\،\ـ\'\"‏‎]+")
+_PUNCT_STRIP = re.compile(r"[\s\.\,\!\?\؟\،\ـ\'\"\u200f\u200e]+")
 
 
 def is_filler(text: str) -> bool:

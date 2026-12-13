@@ -18,6 +18,12 @@ import pytest
 
 from ingest import corpus_fingerprint
 from murshid import __version__, config
+from murshid.filters import (
+    drop_filler,
+    is_filler,
+    is_question_only,
+    keep_chunk,
+)
 from murshid.messages import (
     TROUBLE_AR,
     TROUBLE_EN,
@@ -27,12 +33,6 @@ from murshid.messages import (
     source_date,
     trouble,
     writing,
-)
-from murshid.filters import (
-    drop_filler,
-    is_filler,
-    is_question_only,
-    keep_chunk,
 )
 from murshid.rag import detect_language
 from murshid.scrub import contains_contact_details, scrub
@@ -183,7 +183,7 @@ class TestVectorStore:
         path = VectorStore.save([[1.0, 0.0]], ["اختبار"], [{}], tmp_path / "index.npz")
         data = np.load(path)
         assert data["vectors"].dtype == np.float16
-        assert "اختبار".encode("utf-8") in data["corpus"].tobytes()
+        assert "اختبار".encode() in data["corpus"].tobytes()
 
     def test_loads_an_index_in_the_old_format(self, tmp_path):
         # The committed index predates the compact format and must keep
@@ -216,7 +216,7 @@ class TestRerankFallback:
         import numpy as np
 
         from murshid import rag
-        from murshid.store import Document, VectorStore
+        from murshid.store import VectorStore
 
         store = VectorStore(
             vectors=np.array([[1.0, 0.0], [0.0, 1.0], [0.7, 0.7]], dtype=np.float32),
@@ -530,14 +530,14 @@ class TestTransportFailures:
         monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "test")
         return failure
 
-    FAILURES = [
+    FAILURES = (
         ConnectionResetError("reset by peer"),
         TimeoutError("timed out"),
         ssl.SSLError("bad record mac"),
         http.client.IncompleteRead(b"partial"),
         http.client.RemoteDisconnected("closed"),
         json.JSONDecodeError("Expecting value", "<html>", 0),
-    ]
+    )
 
     @pytest.mark.parametrize("failure", FAILURES, ids=lambda e: type(e).__name__)
     def test_embedding(self, network, failure):
@@ -774,7 +774,7 @@ class TestUserFacingErrors:
     def test_embedding_errors_never_name_the_vendor(self):
         import inspect
 
-        import murshid.embeddings as embeddings
+        from murshid import embeddings
 
         source = inspect.getsource(embeddings)
         messages = re.findall(r'EmbeddingError\(\s*"([^"]+)"', source)

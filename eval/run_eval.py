@@ -29,10 +29,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from murshid import config  # noqa: E402
-from murshid.embeddings import embed_query  # noqa: E402
-from murshid.rerank import RerankError, rerank  # noqa: E402
-from murshid.store import VectorStore  # noqa: E402
+from murshid import config
+from murshid.embeddings import embed_query
+from murshid.rerank import RerankError, rerank
+from murshid.store import VectorStore
 
 # Above this length a chunk holds several messages, so incidental keyword
 # matches become likely and the relevance bar rises.

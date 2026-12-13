@@ -69,9 +69,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from murshid import config  # noqa: E402
-from murshid.claude import ClaudeError, complete  # noqa: E402
-from murshid.rag import _SYSTEM_AR, _SYSTEM_EN, RAGPipeline  # noqa: E402
+from murshid import config
+from murshid.claude import ClaudeError, complete
+from murshid.rag import _SYSTEM_AR, _SYSTEM_EN, RAGPipeline
 
 QUESTIONS = Path(__file__).parent / "questions.json"
 CACHE = Path(__file__).parent / ".answer_cache.json"

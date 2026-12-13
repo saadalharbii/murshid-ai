@@ -22,10 +22,10 @@ import pytest
 
 pytest.importorskip("streamlit")
 
-import streamlit as st  # noqa: E402
-from streamlit.testing.v1 import AppTest  # noqa: E402
+import streamlit as st
+from streamlit.testing.v1 import AppTest
 
-from murshid.messages import TROUBLE_AR, TROUBLE_EN  # noqa: E402
+from murshid.messages import TROUBLE_AR, TROUBLE_EN
 
 APP = Path(__file__).parent.parent / "streamlit_app.py"
 INDEX = Path(__file__).parent.parent / "data" / "index.npz"

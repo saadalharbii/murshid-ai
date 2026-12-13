@@ -56,6 +56,7 @@ Tests and evals:
 
 ```bash
 python -m pytest tests/ -q
+ruff check . && mypy
 python eval/run_eval.py
 python eval/run_answer_eval.py
 ```

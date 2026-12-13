@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import sys
 import threading
+from itertools import pairwise
 
 from . import config
 from .claude import complete, stream
@@ -85,7 +86,7 @@ def past_exchanges(messages: list[dict]) -> list[tuple[str, str]]:
     """
     return [
         (asked["content"], answered["content"])
-        for asked, answered in zip(messages, messages[1:])
+        for asked, answered in pairwise(messages)
         if asked["role"] == "user" and answered["role"] == "assistant"
     ]
 
