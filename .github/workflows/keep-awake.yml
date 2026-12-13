@@ -42,7 +42,7 @@ jobs:
               except Exception:
                   print("app was awake")
               # The app runs in an iframe on Streamlit Cloud; a cold boot takes a few minutes.
-              page.frame_locator("iframe").get_by_text("MurshidAI").first.wait_for(timeout=300_000)
+              page.frame_locator('iframe[title="streamlitApp"]').get_by_text("MurshidAI").first.wait_for(timeout=300_000)
               print("app loaded")
       # GitHub turns off scheduled workflows in a repo with no commits for 60
       # days. Re-enabling it on every run keeps that from happening.
