@@ -202,9 +202,9 @@ def render_sources(sources, language: str, text: str, anchor: str) -> None:
 
     numbers = cited(text, len(sources)) or range(1, len(sources) + 1)
     label = "المصادر" if language == "arabic" else "Sources"
-    # Open, so a citation link lands on a visible card: links into a closed
-    # <details> open it in some browsers and do nothing in others.
-    with st.expander(f"📚 {label} ({len(numbers)})", expanded=True):
+    # Closed so it doesn't take over the page after every answer. A citation
+    # link into a closed <details> opens it in most current browsers, not all.
+    with st.expander(f"📚 {label} ({len(numbers)})", expanded=False):
         for i in numbers:
             source = sources[i - 1]
             metadata = source.metadata
